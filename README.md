@@ -52,6 +52,7 @@ IT admins can turn off update checks by setting the `DisableUpdateCheck` DWORD t
 - **Join** buttons for Teams, Zoom, Webex, Google Meet, other online-meeting links, and any meeting whose location is a URL.
 - **[Clock and meeting countdown](docs/calendar-clock.png)** is on by default. The countdown starts ten minutes before meetings you accept or organize. When you browse a range that excludes today, Calendar loads today separately for the countdown. Click the countdown to join or open the meeting. Select **×** to turn the clock off. In **...** > **Settings** > **Clock**, turn it back on or change the timing, appearance and flashing.
 - **Freshness before Join.** Calendar refreshes after wake and every five minutes. If today's Day view is already loaded, automatic refreshes fetch just today to update **Up next**. The rest of the week stays visible from cache and refreshes when you browse it. Agenda loads the visible week and all 14 days from the selected date. Join and Copy meeting link stay disabled for unverified events; a failed refresh shows a warning and **Try again**.
+- **On startup**, Day and Agenda show placeholders while Outlook confirms the mailbox. If a saved view covers today and matches your calendars and time zone, it appears with its last update time while fresh events load. Dates outside the saved range are marked as missing, not empty. Saved appointments are read-only until refreshed.
 - **Search** across subject, location, organizer, and body preview.
 - **Hover over an event** to see its full subject, time, location, and organizer.
 - **Private, personal, and confidential events** show a lock icon, and the tooltip names the Outlook sensitivity.
@@ -115,6 +116,8 @@ There's no app registration and no admin consent. It uses the same sign-in you a
 People and Files use the captured Microsoft Graph token for their Graph requests. Each app embeds its own HTML/CSS/JS interface.
 
 The WebView2 profile (cookies, sign-in state) is stored separately in `%LOCALAPPDATA%\OpenCalendarCompanion`, `%LOCALAPPDATA%\OpenPeopleCompanion`, or `%LOCALAPPDATA%\OpenFilesCompanion`. **Sign in...** under **System tray and app options…** brings the sign-in window back. **Switch account** clears the profile and signs in again.
+
+Calendar keeps one snapshot of the last complete view covering today in `%LOCALAPPDATA%\OpenCalendarCompanion\calendar-v1.dat`, encrypted with Windows DPAPI for the current Windows user. It contains subjects, times, categories, calendar IDs and display flags. It omits location, organizer, meeting link and body preview fields. Searches and today-only refreshes don't replace this snapshot. **Switch account** or a denied request for the primary calendar clears it.
 
 ### Caveats
 
