@@ -276,14 +276,12 @@ function readClock() {
 const savedWeekStart = localStorage.getItem("weekStartsMonday");
 const weekStartPref = savedWeekStart === "true" ? "mon" : savedWeekStart === "false" ? "sun" : "system";
 const weekFirstDay = weekStartPref === "mon" ? 1 : weekStartPref === "sun" ? 0 : regional.firstDay;
-const weekStartsMonday = weekFirstDay === 1;
 const state = {
   selected: startOfDay(new Date()),
   view: localStorage.getItem("view") === "agenda" ? "agenda" : "day",
   weekStartPref,
   weekFirstDay,
-  weekStartsMonday,
-  showWeekNumbers: weekStartsMonday && localStorage.getItem("showWeekNumbers") === "true",
+  showWeekNumbers: weekFirstDay === 1 && localStorage.getItem("showWeekNumbers") === "true",
   opener: ["outlook", "classic", "teams"].includes(localStorage.getItem("appointmentOpener")) ? localStorage.getItem("appointmentOpener") : "web",
   outlookAvailable: false,
   teamsAvailable: false,
@@ -515,15 +513,13 @@ function select(day, scroll = true) {
   ensure();
 }
 
-// pref is "system" (follow Windows), "sun" or "mon". Returns whether the first day changed.
+// pref is "system" (follow Windows), "sun" or "mon".
 function applyWeekStart(pref) {
   const first = pref === "mon" ? 1 : pref === "sun" ? 0 : regional.firstDay;
-  const changed = first !== state.weekFirstDay;
   state.weekStartPref = pref;
   state.weekFirstDay = first;
-  state.weekStartsMonday = first === 1;
-  if (!state.weekStartsMonday) state.showWeekNumbers = false; // ISO weeks only make sense Monday-first
-  return changed;
+  // ISO weeks only make sense Monday-first. The saved choice is kept, so it returns with a Monday-first week.
+  state.showWeekNumbers = first === 1 && localStorage.getItem("showWeekNumbers") === "true";
 }
 
 function setWeekStart(pref) {
@@ -531,7 +527,7 @@ function setWeekStart(pref) {
   applyWeekStart(pref);
   if (pref === "system") localStorage.removeItem("weekStartsMonday");
   else localStorage.setItem("weekStartsMonday", String(pref === "mon"));
-  localStorage.setItem("showWeekNumbers", String(state.showWeekNumbers));
+  if (state.weekFirstDay !== 1) localStorage.setItem("showWeekNumbers", "false"); // choosing another day turns the numbers off
   render(false);
   if (!$("monthPicker").hidden) renderPicker();
   if (state.settingsOpen) renderSettings();
@@ -553,7 +549,7 @@ function applyRegional(m) {
 }
 
 function toggleWeekNumbers() {
-  if (!state.weekStartsMonday) return;
+  if (state.weekFirstDay !== 1) return;
   state.showWeekNumbers = !state.showWeekNumbers;
   localStorage.setItem("showWeekNumbers", String(state.showWeekNumbers));
   renderWeek();
@@ -1644,12 +1640,13 @@ function renderSettings(focusKey = null) {
       h("span", null, "Week starts on"),
       h("div", { class: "seg-bar week-seg", role: "group", "aria-label": "Week starts on" },
         h("button", { type: "button", "data-setting": "week-system", "aria-pressed": String(state.weekStartPref === "system"),
-          title: `Follow Windows (${DAY_NAMES[regional.firstDay]})`, onclick: () => setWeekStart("system") }, "Windows"),
+          title: `Follow Windows (${DAY_NAMES[regional.firstDay]})`,
+          "aria-label": `Follow Windows (${DAY_NAMES[regional.firstDay]})`, onclick: () => setWeekStart("system") }, "Windows"),
         h("button", { type: "button", "data-setting": "week-sun", "aria-pressed": String(state.weekStartPref === "sun"),
           onclick: () => setWeekStart("sun") }, "Sun"),
         h("button", { type: "button", "data-setting": "week-mon", "aria-pressed": String(state.weekStartPref === "mon"),
           onclick: () => setWeekStart("mon") }, "Mon"))),
-    state.weekStartsMonday
+    state.weekFirstDay === 1
       ? switchRow("iso-weeks", "Show ISO week numbers", "Shown on week strip and month picker",
         state.showWeekNumbers, toggleWeekNumbers, "nested") : null,
   ]));

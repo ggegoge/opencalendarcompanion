@@ -55,13 +55,7 @@ public sealed class RegionalSettingsProvider : IRegionalSettingsProvider
     // WM_INTLSETTINGCHANGE is its obsolete predecessor.
     public static bool IsRegionalChange(int message, IntPtr lParam) =>
         message == WM_INTLSETTINGCHANGE ||
-        message == WM_SETTINGCHANGE && lParam != IntPtr.Zero && SafeString(lParam) == "intl";
-
-    static string? SafeString(IntPtr pointer)
-    {
-        try { return Marshal.PtrToStringUni(pointer); }
-        catch (AccessViolationException) { return null; }
-    }
+        message == WM_SETTINGCHANGE && lParam != IntPtr.Zero && Marshal.PtrToStringUni(lParam) == "intl";
 
     // A source that fails must not take the app down: keep the last good value, or the defaults.
     RegionalSettings Read()

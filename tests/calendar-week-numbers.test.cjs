@@ -123,7 +123,7 @@ test("ISO weeks handle year boundaries and daylight saving in multiple time zone
 test("Display & week settings persist and ISO numbers appear only under Monday", () => {
   const app = ui();
   app.run("renderWeek()");
-  assert.equal(app.state.weekStartsMonday, false);
+  assert.equal(app.state.weekFirstDay, 0);
   assert.equal(app.state.showWeekNumbers, false);
   assert.equal(app.elements.get("weekNumber").hidden, true);
   assert.deepEqual(app.elements.get("days").children.map((day) => day.children[1].children[0]),
@@ -134,7 +134,7 @@ test("Display & week settings persist and ISO numbers appear only under Monday",
   assert.equal(controls.sun.props["aria-pressed"], "false");
   assert.equal(controls.iso, undefined);
   controls.mon.props.onclick();
-  assert.equal(app.state.weekStartsMonday, true);
+  assert.equal(app.state.weekFirstDay, 1);
   assert.equal(app.context.ensureCalls, 1);
   assert.equal(app.saved.get("weekStartsMonday"), "true");
 
@@ -147,7 +147,7 @@ test("Display & week settings persist and ISO numbers appear only under Monday",
   assert.equal(app.saved.get("showWeekNumbers"), "true");
 
   const reloaded = ui(app.saved);
-  assert.equal(reloaded.state.weekStartsMonday, true);
+  assert.equal(reloaded.state.weekFirstDay, 1);
   assert.equal(reloaded.state.showWeekNumbers, true);
   const enabled = reloaded.displaySettings().iso;
   assert.equal(enabled.props["aria-checked"], "true");
@@ -163,7 +163,7 @@ test("Display & week settings persist and ISO numbers appear only under Monday",
   assert.equal(reloaded.displaySettings().iso, undefined);
 
   const afterSunday = ui(app.saved);
-  assert.equal(afterSunday.state.weekStartsMonday, false);
+  assert.equal(afterSunday.state.weekFirstDay, 0);
   assert.equal(afterSunday.state.showWeekNumbers, false);
   afterSunday.displaySettings().mon.props.onclick();
   assert.equal(afterSunday.state.showWeekNumbers, false);
@@ -246,7 +246,7 @@ test("without a saved choice the week follows Windows, and an explicit choice wi
   const app = ui();
   app.run('applyRegional({ localeName: "en-GB", firstDayOfWeek: 1, uses24HourClock: true })');
   assert.equal(app.state.weekFirstDay, 1);
-  assert.equal(app.state.weekStartsMonday, true);
+  assert.equal(app.state.weekFirstDay, 1);
   assert.equal(app.state.weekStartPref, "system");
   assert.equal(app.saved.has("weekStartsMonday"), false);
   assert.equal(app.run('localIso(weekStart(new Date("2026-12-18T12:00:00"))).slice(0, 10)'), "2026-12-14");
@@ -263,11 +263,23 @@ test("without a saved choice the week follows Windows, and an explicit choice wi
   assert.equal(app.run('localIso(weekStart(new Date("2026-12-18T12:00:00"))).slice(0, 10)'), "2026-12-12");
 });
 
-test("a Windows change away from Monday hides ISO week numbers", () => {
+test("an explicit Monday ignores Windows and keeps ISO week numbers", () => {
   const app = ui(new Map([["weekStartsMonday", "true"], ["showWeekNumbers", "true"]]));
+  app.run('applyRegional({ localeName: "en-US", firstDayOfWeek: 0, uses24HourClock: false })');
+  assert.equal(app.state.weekFirstDay, 1);
+  assert.equal(app.state.showWeekNumbers, true);
+});
+
+test("ISO week numbers saved while following a Monday-first Windows survive the startup order", () => {
+  // The page starts Sunday-first and only learns Windows' first day when the host answers.
+  const app = ui(new Map([["showWeekNumbers", "true"]]));
+  assert.equal(app.state.showWeekNumbers, false);
+  app.run('applyRegional({ localeName: "en-GB", firstDayOfWeek: 1, uses24HourClock: true })');
   assert.equal(app.state.showWeekNumbers, true);
   app.run('applyRegional({ localeName: "en-US", firstDayOfWeek: 0, uses24HourClock: false })');
-  assert.equal(app.state.weekFirstDay, 1, "an explicit Monday ignores Windows");
+  assert.equal(app.state.showWeekNumbers, false);
+  assert.equal(app.saved.get("showWeekNumbers"), "true", "hiding them for Windows doesn't forget the choice");
+  app.run('applyRegional({ localeName: "en-GB", firstDayOfWeek: 1, uses24HourClock: true })');
   assert.equal(app.state.showWeekNumbers, true);
 });
 

@@ -524,7 +524,6 @@ public sealed partial class PopupForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        regional.Changed -= PostRegionalSettings;
         suspension.Dispose();
         shortcuts.Dispose();
         base.OnFormClosed(e);
@@ -534,6 +533,7 @@ public sealed partial class PopupForm : Form
     {
         if (disposing)
         {
+            regional.Changed -= PostRegionalSettings;
             suspension.Dispose();
             idleSuspendTimer.Dispose();
             hover.Dispose();

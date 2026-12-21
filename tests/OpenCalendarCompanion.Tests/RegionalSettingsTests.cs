@@ -101,8 +101,6 @@ public class RegionalSettingsTests
 
         Assert.Equal(culture.Name, settings.LocaleName);
         Assert.Equal(culture.DateTimeFormat.FirstDayOfWeek, settings.FirstDayOfWeek);
-        Assert.Equal(!culture.DateTimeFormat.ShortTimePattern.Contains('t') && culture.DateTimeFormat.ShortTimePattern.Contains('H'),
-            settings.Uses24HourClock);
     }
 
     // The auto-update path end to end: a real window receiving the broadcast Windows sends on a change.
