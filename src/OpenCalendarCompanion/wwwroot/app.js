@@ -107,6 +107,8 @@ const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() ==
 // What Windows says about the regional format: locale for Intl, first day of the week (0 = Sunday) and
 // the hour cycle. Replaced when the host sends "regional"; until then the page behaves as it always did.
 let regional = { locale: undefined, firstDay: 0, hourCycle: undefined };
+// True from startup until the host first answers: the week to load isn't known before then.
+let awaitingRegional = false;
 const weekStart = (d) => addDays(startOfDay(d), -((d.getDay() - state.weekFirstDay + 7) % 7));
 // UTC arithmetic avoids daylight-saving shifts when calculating ISO weeks.
 function isoWeek(d) {
@@ -119,10 +121,13 @@ function isoWeek(d) {
 const pad = (n) => String(n).padStart(2, "0");
 const localIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 // An explicit hour12 (the clock's 12h/24h choice) wins over the Windows hour cycle.
+// The grid counts Gregorian months and days, so the names describing it must too: some locales (fa-IR,
+// th-TH) otherwise default to their own calendar.
 function fmt(opts) {
-  const withCycle = opts.hour && opts.hour12 === undefined && regional.hourCycle ? { ...opts, hourCycle: regional.hourCycle } : opts;
-  try { return new Intl.DateTimeFormat(regional.locale, withCycle); }
-  catch { return new Intl.DateTimeFormat(undefined, withCycle); } // a locale name Intl doesn't know
+  const options = { calendar: "gregory", ...opts };
+  if (opts.hour && opts.hour12 === undefined && regional.hourCycle) options.hourCycle = regional.hourCycle;
+  try { return new Intl.DateTimeFormat(regional.locale, options); }
+  catch { return new Intl.DateTimeFormat(undefined, options); } // a locale name Intl doesn't know
 }
 let fmtHeading, fmtTime, fmtHour, fmtDow, fmtMonthShort, fmtMonthYear, fmtAgendaDay, fmtDayMonth;
 function buildFormats() {
@@ -393,7 +398,7 @@ function calendarRange() {
 }
 
 async function ensure(force = false, preferToday = false) {
-  if (state.accountSwitch) return;
+  if (state.accountSwitch || awaitingRegional) return;
   const range = calendarRange();
   const covered = covers(state.range, range);
   const today = startOfDay(new Date());
@@ -542,10 +547,11 @@ function applyRegional(m) {
   buildFormats();
   clockFmtKey = ""; // the clock formatter depends on the hour cycle
   applyWeekStart(state.weekStartPref);
+  awaitingRegional = false;
   render(false);
   if (!$("monthPicker").hidden) renderPicker();
   if (state.settingsOpen) renderSettings();
-  ensure(); // the loaded range may no longer cover the week
+  ensure(); // the first load, or the loaded range may no longer cover the week
 }
 
 function toggleWeekNumbers() {
@@ -611,7 +617,7 @@ function render(scroll) {
   const unsavedDay = state.snapshot && (state.view === "day" || state.mini) && !savedDay();
   if (state.accountSwitch === "failed") {
     $("scroller").replaceChildren();
-  } else if (state.accountSwitch || (!state.query && state.loading && !state.loadedAt && (!state.snapshot || unsavedDay))) {
+  } else if (state.accountSwitch || (!state.query && (state.loading || awaitingRegional) && !state.loadedAt && (!state.snapshot || unsavedDay))) {
     $("allDay").replaceChildren();
     $("scroller").replaceChildren(h("div", { class: "calendar-skeleton", "aria-hidden": "true" },
       h("div"), h("div"), h("div")));
@@ -2059,6 +2065,16 @@ setInterval(() => {
   else render();
 }, 60000);
 
+// The first load waits for Windows' first day of the week, so it doesn't fetch one week and then another.
+// If the host never answers, it goes ahead with the defaults.
+awaitingRegional = !demo;
+if (awaitingRegional) {
+  setTimeout(() => {
+    if (!awaitingRegional) return;
+    awaitingRegional = false;
+    ensure();
+  }, 1000);
+}
 render(true);
 send({ type: "getRegionalSettings" });
 send({ type: "getOutlookAvailable" });
